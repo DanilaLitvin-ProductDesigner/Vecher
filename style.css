@@ -188,23 +188,104 @@ progress { appearance: none; width: clamp(160px, 15.5vw, 300px); height: 11px; b
 progress::-webkit-progress-bar { background: #292929; border-radius: 10px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 10px; transition: width .3s ease-out; }
 progress::-moz-progress-bar { background: var(--accent); border-radius: 10px; }
-.deck { position: relative; display: grid; place-items: center; width: min(100%, 78vw); isolation: isolate; }
-.swipe-card { width: clamp(310px, 25.62vw, 492px); border: 1px solid var(--border); border-radius: clamp(23px, 2.1vw, 40px); overflow: hidden; text-align: left; background: #151515; position: relative; touch-action: pan-y; user-select: none; }
-.swipe-poster { width: 100%; aspect-ratio: 1.25; object-fit: cover; object-position: center 36%; }
-.swipe-copy { padding: clamp(15px, 1.25vw, 24px); }
+.deck { position: relative; display: grid; place-items: center; width: 100%; isolation: isolate; }
+.swipe-card {
+  --x: 0%;
+  --scale: 1;
+  --alpha: 1;
+  grid-area: 1 / 1;
+  width: clamp(300px, 25.6vw, 460px);
+  aspect-ratio: .72;
+  border: 1px solid var(--border);
+  border-radius: clamp(19px, 1.75vw, 32px);
+  overflow: hidden;
+  text-align: left;
+  background: #151515;
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+  opacity: var(--alpha);
+  transform: translateX(calc(var(--x) + var(--drag-x, 0px))) scale(var(--scale));
+  transition: transform .56s cubic-bezier(.2, .75, .25, 1), opacity .38s ease, border-color .25s ease;
+}
+.swipe-card[data-slot="current"] { z-index: 3; border-color: rgb(255 255 255 / .45); }
+.swipe-card:is([data-slot="left-near"], [data-slot="right-near"]) { --scale: .8; --alpha: .76; z-index: 2; }
+.swipe-card:is([data-slot="left-far"], [data-slot="right-far"]) { --scale: .66; --alpha: .49; z-index: 1; }
+.swipe-card[data-slot="left-near"] { --x: -94%; }
+.swipe-card[data-slot="right-near"] { --x: 94%; }
+.swipe-card[data-slot="left-far"] { --x: -170%; }
+.swipe-card[data-slot="right-far"] { --x: 170%; }
+.swipe-card:is([data-slot="off-left"], [data-slot="off-right"]) { --scale: .59; --alpha: 0; pointer-events: none; }
+.swipe-card[data-slot="off-left"] { --x: -233%; }
+.swipe-card[data-slot="off-right"] { --x: 233%; }
+.swipe-card:not([data-slot="current"]):hover { --alpha: .98; border-color: var(--accent); }
+.swipe-card.dragging { transition: none; cursor: grabbing; }
+.swipe-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #1119, transparent 29%, transparent 42%, #1119 66%, #101010 100%);
+  pointer-events: none;
+}
+.swipe-poster { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.swipe-copy {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(13px, 1.35vw, 25px);
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+[data-active-card] .swipe-copy { opacity: 1; transition-delay: .16s; }
+.swipe-copy[inert] { pointer-events: none; }
+.deck-jump {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.deck-jump:focus-visible { outline-offset: -4px; }
+.deck-jump-title {
+  position: absolute; inset: auto 12px 32px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 clamp(12px, 1.3vw, 20px)/1.2 var(--heading);
+}
+.deck-vote {
+  --reaction-color: #c4ed90;
+  position: absolute; bottom: 8px; left: 12px; z-index: 2;
+  border-radius: 7px; padding: 4px 8px;
+  background: var(--reaction-color); color: #191511;
+  font: 800 12px/1 var(--body);
+  pointer-events: none;
+}
+.deck-vote[data-reaction="-1"] { --reaction-color: #ffab9f; }
+.deck-vote[data-reaction="2"] { --reaction-color: #f1abf0; }
+[data-active-card] .deck-vote { bottom: auto; top: 19px; left: 50%; translate: -50%; }
+.deck-opening [data-slot="current"] { animation: deck-first .42s cubic-bezier(.2, .75, .3, 1) both; }
+.deck-opening [data-slot="right-near"] { animation: deck-reveal .62s .25s cubic-bezier(.2, .75, .3, 1) both; }
+.deck-opening [data-slot="right-far"] { animation: deck-reveal .62s .36s cubic-bezier(.2, .75, .3, 1) both; }
+@keyframes deck-first { from { opacity: 0; transform: translateY(13px) scale(.92); } }
+@keyframes deck-reveal {
+  from { opacity: 0; transform: translateX(calc(var(--x) - 28%)) scale(calc(var(--scale) - .08)); }
+}
+.screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card-tools, .film-title, .film-actions { display: flex; align-items: center; gap: 12px; }
 .card-tools { justify-content: space-between; }
-.swipe-copy h2 { font-size: clamp(16px, 1.12vw, 24px); margin: 12px 0 6px; }
-.swipe-copy p { color: var(--muted); font-size: clamp(12px, .82vw, 16px); min-height: 4.2em; }
-.swipe-copy .arrow-link { margin-top: 13px; font-size: clamp(13px, .9vw, 18px); }
-.deck-side { z-index: -1; position: absolute; width: clamp(230px, 21vw, 403px); height: 85%; object-fit: cover; border-radius: 35px; opacity: .75; top: 12%; filter: blur(1.1px); }
-.deck-next { left: 60%; transform: rotate(15deg); }
-.deck-prev { right: 60%; transform: rotate(-15deg); }
+.swipe-copy h2 { font-size: clamp(18px, 1.6vw, 29px); margin: 0 0 8px; }
+.swipe-copy p { color: var(--muted); font-size: clamp(12px, .91vw, 17px); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.swipe-copy .arrow-link { margin-top: 9px; font-size: clamp(12px, .9vw, 18px); }
 .vote-controls { display: flex; gap: clamp(13px, 1.4vw, 27px); justify-content: center; }
 .vote-button { width: 52px; height: 50px; }
 .vote-button img { width: 31px; height: 31px; }
 .vote-button:nth-child(2) img { width: 39px; height: 39px; }
-.swipe-page > .button { margin-top: 7px; }
+.vote-button[aria-pressed="true"] { background: #ffffff29; }
+.deck-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 7px; }
 .nearby { color: #e7e3cb; font-size: 15px; margin-block: 8px; }
 .feature-film { display: grid; grid-template-columns: .92fr 1.08fr; overflow: hidden; align-items: stretch; }
 .feature-copy { padding: clamp(18px, 2vw, 38px); align-self: center; }
@@ -255,6 +336,8 @@ select option { background: var(--base); color: #fff; }
 @media (max-width: 1070px) {
   .nav-pills a, .account-nav > a:not(.icon-button) { padding-inline: .6em; }
   .poster-grid { --columns: 4; }
+  .swipe-card:is([data-slot="left-far"], [data-slot="right-far"]) { --alpha: 0; pointer-events: none; }
+  .swipe-card:is([data-slot="left-far"], [data-slot="right-far"]) .deck-jump { visibility: hidden; }
 }
 @media (max-width: 760px) {
   :root { --gutter: 10px; }
@@ -309,10 +392,14 @@ select option { background: var(--base); color: #fff; }
   .filter-actions { margin-top: 17px; }
   .swipe-page { gap: 21px; padding-inline: 17px; }
   .close { right: 10px; width: 31px; height: 31px; }
-  .deck, .swipe-card { width: min(100%, 425px); }
-  .swipe-card { min-height: 0; }
-  .deck-side { display: none; }
-  .swipe-page > .button { width: min(100%, 425px); }
+  .swipe-card { width: min(68vw, 360px); }
+  .swipe-card[data-slot="left-near"] { --x: -87%; }
+  .swipe-card[data-slot="right-near"] { --x: 87%; }
+  .swipe-card[data-slot="left-near"] .deck-vote { left: auto; right: 6px; padding-inline: 5px; }
+  .swipe-card[data-slot="right-near"] .deck-vote { left: 6px; padding-inline: 5px; }
+  .swipe-card[data-slot="left-near"] .deck-jump-title { left: auto; right: 6px; max-width: 45%; }
+  .swipe-card[data-slot="right-near"] .deck-jump-title { left: 6px; max-width: 45%; }
+  .deck-actions { width: min(100%, 425px); }
   .feature-film { grid-template-columns: 1fr; }
   .feature-film .feature-image { grid-row: 1; aspect-ratio: 1.6; max-height: 325px; }
   .feature-small .feature-copy { grid-row: 2; grid-column: 1; }
@@ -326,4 +413,5 @@ select option { background: var(--base); color: #fff; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .deck-opening .swipe-card, [data-active-card] .swipe-copy { animation-delay: 0ms !important; transition-delay: 0ms !important; }
 }

@@ -20,7 +20,6 @@ let round = null;
 let room = null;
 let noticeTimer;
 let menuOpen = false;
-let animating = false;
 let query = "";
 let catalogGenre = "";
 let savedScroll = 0;
@@ -233,100 +232,138 @@ function progress(value, max) {
 }
 
 const controls = [
-  [-1, "Пропустить фильм", "3c605ac8c0f1aca4.svg"],
-  [2, "В любимые", "bfe5c4d7552e247f.svg"],
-  [1, "Нравится", "717755a9af3088a3.svg"]
+  [-1, "Дизлайк", "3c605ac8c0f1aca4.svg"],
+  [2, "Суперлайк", "bfe5c4d7552e247f.svg"],
+  [1, "Лайк", "717755a9af3088a3.svg"]
 ];
 
 const voteButtons = () => `<div class="vote-controls">${controls.map(([vote, name, file]) => `<button type="button" class="vote-button icon-button" data-vote="${vote}" aria-label="${name}" title="${name}">${icon(file)}</button>`).join("")}</div>`;
 
 function swipePage() {
-  if (!round || round.index >= round.list.length) return `<div class="wrap page-space"><h1>Подбор фильма</h1><p class="lead">Выбери параметры вечера, чтобы начать.</p>${link("filters", "К фильтрам")}</div>`;
+  if (!round?.list.length) return `<div class="wrap page-space"><h1>Подбор фильма</h1><p class="lead">Выбери параметры вечера, чтобы начать.</p>${link("filters", "К фильтрам")}</div>`;
   const { list, index, exact } = round;
   const film = list[index];
-  const next = list[index + 1];
-  const previous = list[index - 1];
   return `<div class="swipe-page wrap">
     <a class="close icon-button" href="#/results" aria-label="Завершить подбор">×</a>
     ${progress(index + 1, list.length)}
     ${exact ? "" : '<p class="nearby">Точных совпадений нет. Показываем ближайшие варианты.</p>'}
-    <div class="deck">
-      ${previous ? `<img class="deck-side deck-prev" src="${asset(previous.poster)}" alt="" draggable="false">` : ""}
-      ${next ? `<img class="deck-side deck-next" src="${asset(next.poster)}" alt="" draggable="false">` : ""}
-      <article class="swipe-card" data-active-card>
-        <img class="swipe-poster" src="${asset(film.poster)}" alt="Постер фильма «${film.title}»" draggable="false">
-        <div class="swipe-copy"><div class="card-tools">${rating(film)}${bookmark(film)}</div><h2>${film.title}</h2>
-          <p>${film.description}</p><a class="arrow-link" href="#/film/${film.id}">Подробнее о фильме <span aria-hidden="true">⟶</span></a>
-        </div></article>
+    <div class="deck" role="region" aria-label="Лента фильмов">
+      ${list.map((item, position) => `<article class="swipe-card" data-deck-card="${position}">
+        <img class="swipe-poster" src="${asset(item.poster)}" alt="" draggable="false">
+        <div class="swipe-copy" inert>
+          <div class="card-tools">${rating(item)}${bookmark(item)}</div>
+          <div><h2 tabindex="-1">${item.title}</h2><p>${item.description}</p>
+            <a class="arrow-link" href="#/film/${item.id}">Подробнее о фильме <span aria-hidden="true">⟶</span></a>
+          </div>
+        </div>
+        <button class="deck-jump" type="button" data-deck-jump="${position}" aria-label="${item.title}" hidden>
+          <span class="deck-jump-title">${item.title}</span>
+        </button>
+        <span class="deck-vote" data-vote-tag aria-hidden="true" hidden></span>
+      </article>`).join("")}
     </div>
+    <p class="screen-reader-text" data-deck-status role="status"></p>
     ${voteButtons()}
-    <a class="button outline" href="#/watch/${film.id}">Смотреть этот фильм</a>
+    <div class="deck-actions">
+      <a class="button outline" data-deck-watch href="#/watch/${film.id}">Смотреть этот фильм</a>
+      <a class="button primary" data-deck-results href="#/results" hidden>К результатам</a>
+    </div>
   </div>`;
 }
 
+function updateDeck(deck, focusCard = false) {
+  const { index, list, votes } = round;
+  const slots = ["left-far", "left-near", "current", "right-near", "right-far"];
+  const activeFilm = list[index];
+  for (const card of deck.querySelectorAll("[data-deck-card]")) {
+    const position = Number(card.dataset.deckCard);
+    const offset = position - index;
+    const focused = offset === 0;
+    const film = list[position];
+    const label = controls.find(([value]) => value === votes[film.id])?.[1];
+    const jump = card.querySelector("[data-deck-jump]");
+    const tag = card.querySelector("[data-vote-tag]");
+    card.dataset.slot = slots[offset + 2] || (offset < 0 ? "off-left" : "off-right");
+    card.toggleAttribute("data-active-card", focused);
+    card.querySelector(".swipe-copy").inert = !focused;
+    jump.hidden = focused || Math.abs(offset) > 2;
+    jump.setAttribute("aria-label", `Выбрать фильм «${film.title}»${label ? ". Оценка: " + label : ""}`);
+    tag.hidden = !label;
+    tag.textContent = label || "";
+    tag.dataset.reaction = votes[film.id] || "";
+  }
+  const page = deck.closest(".swipe-page");
+  page.querySelector(".progress strong").textContent = `${index + 1}/${list.length}`;
+  page.querySelector("progress").value = index + 1;
+  page.querySelector("[data-deck-watch]").href = travel("watch/" + activeFilm.id);
+  page.querySelector("[data-deck-results]").hidden = !list.every(film => film.id in votes);
+  for (const button of page.querySelectorAll("[data-vote]")) {
+    button.setAttribute("aria-pressed", String(votes[activeFilm.id] === Number(button.dataset.vote)));
+  }
+  if (focusCard) deck.querySelector("[data-active-card] h2").focus({ preventScroll: true });
+}
+
 function vote(value) {
-  if (animating || !round || round.index >= round.list.length) return;
+  const deck = main.querySelector(".deck");
+  if (!deck) return;
   const film = round.list[round.index];
   round.votes[film.id] = value;
   if (!room?.active) {
     profile.votes[film.id] = value;
     persist();
   }
-
-  const card = main.querySelector("[data-active-card]");
-  animating = true;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const time = reduced ? 0 : value === 2 ? 300 : 1200;
-  if (card && !reduced) {
-    const direction = value < 0 ? -1 : 1;
-    card.animate([
-      { transform: getComputedStyle(card).transform, opacity: 1 },
-      { transform: `translate(${direction * 115}%, -5%) rotate(${direction * 16}deg)`, opacity: 0 }
-    ], { duration: time, easing: value < 0 ? "ease-in" : "ease-in-out", fill: "forwards" });
-  }
-
-  const activeRound = round;
-  setTimeout(() => {
-    animating = false;
-    if (round !== activeRound) return;
-    round.index++;
-    if (current()[0] !== "pick") return;
-    if (round.index >= round.list.length) location.hash = travel("results");
-    else {
-      main.innerHTML = swipePage();
-      wireSwipe();
-      main.querySelector(`[data-vote="${value}"]`)?.focus({ preventScroll: true });
-    }
-  }, time);
+  deck.classList.remove("deck-opening");
+  const next = round.index + 1;
+  const pending = round.list.findIndex(item => !(item.id in round.votes));
+  if (next < round.list.length) round.index = next;
+  else if (pending !== -1) round.index = pending;
+  updateDeck(deck);
+  deck.closest(".swipe-page").querySelector("[data-deck-status]").textContent =
+    `${film.title}: ${controls.find(([reaction]) => reaction === value)[1]}. ${round.list[round.index].title}, ${round.index + 1} из ${round.list.length}.`;
 }
 
 function wireSwipe() {
-  const card = main.querySelector("[data-active-card]");
-  if (!card) return;
+  const deck = main.querySelector(".deck");
+  if (!deck) return;
+  updateDeck(deck);
+  if (!round.opened) {
+    round.opened = true;
+    deck.classList.add("deck-opening");
+  }
+
+  deck.addEventListener("click", event => {
+    const jump = event.target.closest("[data-deck-jump]");
+    if (!jump || jump.hidden) return;
+    deck.classList.remove("deck-opening");
+    round.index = Number(jump.dataset.deckJump);
+    updateDeck(deck, true);
+  });
+
   let drag = null;
-  card.addEventListener("pointerdown", event => {
-    if (animating || !event.isPrimary || event.button !== 0 || event.target.closest("a,button")) return;
-    drag = { x: event.clientX, id: event.pointerId };
+  deck.addEventListener("pointerdown", event => {
+    const card = event.target.closest("[data-active-card]");
+    if (drag || !card || !event.isPrimary || event.button !== 0 || event.target.closest("a,button")) return;
+    deck.classList.remove("deck-opening");
+    drag = { x: event.clientX, id: event.pointerId, card };
+    card.classList.add("dragging");
     card.setPointerCapture(event.pointerId);
   });
-  card.addEventListener("pointermove", event => {
+  deck.addEventListener("pointermove", event => {
     if (drag?.id !== event.pointerId) return;
-    const delta = event.clientX - drag.x;
-    card.style.transform = `translateX(${delta}px) rotate(${delta / 14}deg)`;
+    drag.card.style.setProperty("--drag-x", `${(event.clientX - drag.x) * .34}px`);
   });
   const release = event => {
     if (drag?.id !== event.pointerId) return;
     const delta = event.clientX - drag.x;
+    const card = drag.card;
     drag = null;
-    if (event.type !== "pointercancel" && Math.abs(delta) >= 52) vote(delta > 0 ? 1 : -1);
-    else {
-      const transform = getComputedStyle(card).transform;
-      card.style.transform = "";
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) card.animate([{ transform }, { transform: "none" }], { duration: 200, easing: "ease-out" });
-    }
+    card.classList.remove("dragging");
+    card.style.removeProperty("--drag-x");
+    if (event.type === "pointerup" && card.hasAttribute("data-active-card") && Math.abs(delta) >= 52) vote(delta > 0 ? 1 : -1);
   };
-  card.addEventListener("pointerup", release);
-  card.addEventListener("pointercancel", release);
+  deck.addEventListener("pointerup", release);
+  deck.addEventListener("pointercancel", release);
+  deck.addEventListener("lostpointercapture", release);
 }
 
 function featureFilm(film, full = false, compact = false) {
