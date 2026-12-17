@@ -1,0 +1,15 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="3986.42" height="5490.55" viewBox="0 0 3986.42 5490.55" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Vector" filter="url(#filter0_f_0_604)">
+<path d="M797.162 4079.73C547.409 4201.51 576.78 4582.78 465.971 4420.68C355.161 4258.59 369.772 2244.12 619.525 2122.34C869.278 2000.56 875.516 2979.62 986.326 3141.72C1097.14 3303.81 1046.91 3957.95 797.162 4079.73Z" fill="#994F16"/>
+<path d="M1199.56 1158.2C1312.73 1382.22 1764.43 1403.36 1560.59 1476.81C1356.74 1550.27 599.087 1536.73 485.913 1312.7C372.738 1088.68 593.321 860.756 797.162 787.303C1001 713.851 1086.38 934.176 1199.56 1158.2Z" fill="#994F16"/>
+<path d="M2612.34 885.451C2729.61 1117.6 2435.49 1162.8 2231.65 1236.25C2027.81 1309.7 1767.49 1181.05 1650.22 948.905C1532.94 716.756 1751.22 484.281 1955.06 410.828C2158.9 337.375 2495.06 653.302 2612.34 885.451Z" fill="#935D33"/>
+<path d="M3561.64 2702.16C3738.63 3052.5 2919.95 4624.64 2612.34 4735.49C2304.72 4846.34 1912.95 5312.59 1735.96 4962.25C1558.97 4611.92 2262.12 2096.75 2569.74 1985.9C2877.36 1875.06 3384.66 2351.82 3561.64 2702.16Z" fill="#935D33"/>
+</g>
+<defs>
+<filter id="filter0_f_0_604" x="-1.36611e-05" y="6.98941e-07" width="3986.42" height="5490.55" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="200" result="effect1_foregroundBlur_0_604"/>
+</filter>
+</defs>
+</svg>
